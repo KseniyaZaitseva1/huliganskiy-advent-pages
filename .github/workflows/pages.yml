@@ -1,0 +1,54 @@
+name: Publish advent calendar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # 07:00 UTC is 10:00 Moscow. Later runs retry delayed publication.
+    - cron: '0,5,10,20,35,50 7 * 12 *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Restore private weekly content
+        env:
+          ADVENT_WEEK_1: ${{ secrets.ADVENT_WEEK_1 }}
+          ADVENT_WEEK_2: ${{ secrets.ADVENT_WEEK_2 }}
+          ADVENT_WEEK_3: ${{ secrets.ADVENT_WEEK_3 }}
+          ADVENT_WEEK_4: ${{ secrets.ADVENT_WEEK_4 }}
+          ADVENT_WEEK_5: ${{ secrets.ADVENT_WEEK_5 }}
+        run: node scripts/import-week-content.mjs
+      - name: Check source
+        run: |
+          npm run check
+          node scripts/build-preview.mjs
+          npm test
+      - name: Build only released challenges
+        run: node scripts/build-pages.mjs
+      - uses: actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: dist-pages
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

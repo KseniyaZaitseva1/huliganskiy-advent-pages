@@ -1,0 +1,7 @@
+content/lessons.json
+node_modules/
+.env
+dist-pages/
+tmp/
+outputs/
+docs/previews/

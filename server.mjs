@@ -2,7 +2,7 @@ import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {isUnlocked,releaseAt,validDay,safeLink,validateSummary} from './lib/domain.mjs';
+import {isUnlocked,releaseAt,validDay,safeLink,validateSummary,promptDownload} from './lib/domain.mjs';
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.PORT||3000),host=process.env.HOST||'127.0.0.1';
 const origin=process.env.APP_ORIGIN||`http://127.0.0.1:${port}`;
@@ -18,7 +18,7 @@ const tools={
 };
 if(calendar.length!==31||new Set(calendar.map(x=>x.day)).size!==31)throw new Error('Нужно 31 уникальное хулиганство.');
 if(new Set(lessons.map(x=>x.day)).size!==lessons.length)throw new Error('Номера дней не должны повторяться.');
-for(const l of lessons){validateSummary(l.summary);if(!validDay(l.day)||!l.intro||!l.prompt||!l.theory?.length||!l.steps?.length||!l.checks?.length||!l.tools?.every(x=>tools[x]))throw new Error('Проверьте материалы дня.');for(const m of l.materials||[])if(!m.label||!m.url||!safeLink(m.url))throw new Error('Проверьте ссылку на материал.');}
+for(const l of lessons){validateSummary(l.summary);if(!validDay(l.day)||!l.intro||!l.prompt||(l.format!=='prompt-only'&&(!l.theory?.length||!l.steps?.length||!l.checks?.length||!l.tools?.every(x=>tools[x]))))throw new Error('Проверьте материалы дня.');for(const m of l.materials||[])if(!m.label||!m.url||!safeLink(m.url))throw new Error('Проверьте ссылку на материал.');}
 const fail=(status,message)=>{const e=new Error(message);e.status=status;throw e;};
 function send(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));}
 function openLesson(day){if(!validDay(day))fail(404,'Такого дня нет.');if(!isUnlocked(day))fail(423,`Откроется ${day} декабря в 10:00 по Москве.`);const l=lessons.find(x=>x.day===day);if(!l)fail(503,'Материалы этого дня ещё готовятся.');return l;}
@@ -31,7 +31,7 @@ const server=http.createServer(async(req,res)=>{
   if(!['GET','HEAD'].includes(req.method))fail(405,'Этот сайт только для просмотра календаря.');
   if(route==='/api/state'){const now=Date.now();return send(res,200,{now,year:2026,calendar:calendar.map(x=>({...x,unlocked:isUnlocked(x.day,now),ready:lessons.some(l=>l.day===x.day),releaseAt:releaseAt(x.day)}))});}
   const match=/^\/api\/days\/(\d+)(?:\/(cheatsheet))?$/.exec(route);
-  if(match){const day=Number(match[1]),lesson=openLesson(day);if(match[2]){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Content-Disposition':`attachment; filename="day-${day}-prompt.txt"`,'Cache-Control':'no-store'});return res.end('\uFEFF'+`ХУЛИГАНСКИЙ АДВЕНТ • ${day} декабря\n${calendar.find(x=>x.day===day).title}\n\nПРОМПТ\n${lesson.prompt}\n\nУЛУЧШЕНИЕ\n${lesson.improve}\n\nПРОВЕРКА\n${lesson.checks.join('\n')}\n\n${lesson.safety}`);}return send(res,200,{...calendar.find(x=>x.day===day),...lesson,tools:lesson.tools.map(x=>tools[x])});}
+  if(match){const day=Number(match[1]),lesson=openLesson(day);if(match[2]){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Content-Disposition':`attachment; filename="day-${day}-prompt.txt"`,'Cache-Control':'no-store'});return res.end('\uFEFF'+promptDownload(calendar.find(x=>x.day===day).title,lesson));}return send(res,200,{...calendar.find(x=>x.day===day),...lesson,tools:(lesson.tools||[]).map(x=>tools[x])});}
   if(route.startsWith('/api/'))fail(404,'Раздел не найден.');
   const routes={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/assets/hero.webp':'assets/hero.webp','/assets/favicon.svg':'assets/favicon.svg'};
   const file=routes[route];if(!file)fail(404,'Страница не найдена.');

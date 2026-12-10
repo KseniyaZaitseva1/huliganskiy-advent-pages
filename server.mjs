@@ -1,3 +1,4 @@
+import {TOOLS as tools} from './lib/tools.mjs';
 import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -10,12 +11,6 @@ if(process.env.NODE_ENV==='production'&&!origin.startsWith('https://'))throw new
 if(process.argv.includes('--demo'))throw new Error('Режим с открытыми будущими днями удалён. Запустите npm start.');
 const calendar=JSON.parse(await readFile(path.join(ROOT,'content/calendar.json'),'utf8'));
 const lessons=JSON.parse(await readFile(path.join(ROOT,'content/lessons.json'),'utf8'));
-const tools={
- chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/',note:'Тексты и изображения. Бесплатный доступ имеет лимиты; доступность зависит от региона.'},
- claude:{name:'Claude',url:'https://claude.ai/',note:'Тексты, идеи и редактура. Для визуальных заданий — помощь с промптом.'},
- qwen:{name:'Qwen',url:'https://chat.qwen.ai/',note:'Тексты и доступные в аккаунте инструменты изображений.'},
- giga:{name:'ГигаЧат',url:'https://giga.chat/',note:'Тексты на русском и картинки по описанию. Может понадобиться Сбер ID.'}
-};
 if(calendar.length!==31||new Set(calendar.map(x=>x.day)).size!==31)throw new Error('Нужно 31 уникальное хулиганство.');
 if(new Set(lessons.map(x=>x.day)).size!==lessons.length)throw new Error('Номера дней не должны повторяться.');
 for(const l of lessons){validateSummary(l.summary);if(!validDay(l.day)||!l.intro||!l.prompt||(l.format!=='prompt-only'&&(!l.theory?.length||!l.steps?.length||!l.checks?.length||!l.tools?.every(x=>tools[x]))))throw new Error('Проверьте материалы дня.');for(const m of l.materials||[])if(!m.label||!m.url||!safeLink(m.url))throw new Error('Проверьте ссылку на материал.');}

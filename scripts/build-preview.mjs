@@ -1,3 +1,4 @@
+import {TOOLS as tools} from '../lib/tools.mjs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -7,7 +8,6 @@ const calendar=JSON.parse(await readFile(path.join(root,'content/calendar.json')
 const allLessons=JSON.parse(await readFile(path.join(root,'content/lessons.json'),'utf8'));
 const now=Date.now(),lessons=allLessons.filter(l=>isUnlocked(l.day,now));
 const snapshot={now,year:2026,calendar:calendar.map(d=>({...d,unlocked:isUnlocked(d.day,now),ready:allLessons.some(l=>l.day===d.day),releaseAt:releaseAt(d.day)}))};
-const tools={chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/',note:'Тексты и изображения. Возможности и лимиты — в сервисе.'},claude:{name:'Claude',url:'https://claude.ai/',note:'Тексты, идеи и редактура.'},qwen:{name:'Qwen',url:'https://chat.qwen.ai/',note:'Тексты и доступные инструменты изображений.'},giga:{name:'ГигаЧат',url:'https://giga.chat/',note:'Тексты на русском и картинки по описанию.'}};
 let html=await readFile(path.join(root,'public/index.html'),'utf8');
 const css=await readFile(path.join(root,'public/style.css'),'utf8'),app=await readFile(path.join(root,'public/app.js'),'utf8');
 for(const [file,mime]of [['hero.webp','image/webp'],['favicon.svg','image/svg+xml']])html=html.replaceAll('/assets/'+file,'data:'+mime+';base64,'+(await readFile(path.join(root,'public/assets',file))).toString('base64'));

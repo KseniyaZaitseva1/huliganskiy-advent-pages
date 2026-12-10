@@ -1,9 +1,9 @@
+import {TOOLS as tools} from '../lib/tools.mjs';
 import {readFile,writeFile,mkdir,copyFile,rm,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isUnlocked,releaseAt,validateSummary,promptDownload} from '../lib/domain.mjs';
 export const projectRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const tools={chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/',note:'Тексты и изображения. Бесплатный доступ имеет лимиты; доступность зависит от региона.'},claude:{name:'Claude',url:'https://claude.ai/',note:'Тексты, идеи и редактура. Для визуальных заданий — помощь с промптом.'},qwen:{name:'Qwen',url:'https://chat.qwen.ai/',note:'Тексты и доступные в аккаунте инструменты изображений.'},giga:{name:'ГигаЧат',url:'https://giga.chat/',note:'Тексты на русском и картинки по описанию. Может понадобиться Сбер ID.'}};
 export async function buildPages({now=Date.now(),outputDir=path.join(projectRoot,'dist-pages')}={}){
  if(!Number.isFinite(now))throw new Error('Invalid build time');
  const out=path.resolve(outputDir),tmp=path.join(projectRoot,'tmp')+path.sep;

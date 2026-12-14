@@ -6,6 +6,9 @@ on:
   schedule:
     # 07:00 UTC is 10:00 Moscow. Later runs retry delayed publication.
     - cron: '0,5,10,20,35,50 7 * 12 *'
+    # Retry throughout the day if the morning schedule was delayed or dropped.
+    # Unchanged releases skip the content, tests and deployment steps.
+    - cron: '17,47 * * 12 *'
 permissions:
   contents: read
   pages: write
@@ -16,6 +19,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -23,7 +28,13 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
+      - name: Check whether publication is needed
+        id: release
+        env:
+          FORCE_PUBLISH: ${{ github.event_name != 'schedule' }}
+        run: node scripts/check-release.mjs
       - name: Restore private weekly content
+        if: steps.release.outputs.publish == 'true'
         env:
           ADVENT_WEEK_1: ${{ secrets.ADVENT_WEEK_1 }}
           ADVENT_WEEK_2: ${{ secrets.ADVENT_WEEK_2 }}
@@ -32,17 +43,22 @@ jobs:
           ADVENT_WEEK_5: ${{ secrets.ADVENT_WEEK_5 }}
         run: node scripts/import-week-content.mjs
       - name: Check source
+        if: steps.release.outputs.publish == 'true'
         run: |
           npm run check
           node scripts/build-preview.mjs
           npm test
       - name: Build only released challenges
+        if: steps.release.outputs.publish == 'true'
         run: node scripts/build-pages.mjs
       - uses: actions/configure-pages@v6.0.0
+        if: steps.release.outputs.publish == 'true'
       - uses: actions/upload-pages-artifact@v5.0.0
+        if: steps.release.outputs.publish == 'true'
         with:
           path: dist-pages
   deploy:
+    if: needs.build.outputs.publish == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
